@@ -1,42 +1,26 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RAINMAKER — Seed Clouds Into Rain Walls Before the Valley Burns</title>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
 <canvas id="game-canvas" aria-label="RAINMAKER 3D cloud-seeding flight game"></canvas>
-
 <div id="world-tags" class="hud-layer"></div>
-
 <div id="flight-hud" class="hud-layer">
-  <div id="compass-wrap">
-    <canvas id="compass-canvas" width="360" height="44"></canvas>
-  </div>
-
+  <div id="compass-wrap"><canvas id="compass-canvas" width="360" height="44"></canvas></div>
   <div id="mission-panel" class="glass-plate">
-    <div class="mission-head">
-      <span id="mission-code" class="badge-gold">GV-01</span>
-      <span id="mission-title">FIRST RAINWALL</span>
-      <span id="biome-pill" class="badge-muted">GOLDEN VALLEY</span>
-    </div>
+    <div class="mission-head"><span id="mission-code" class="badge-gold">GV-01</span><span id="mission-title">FIRST RAINWALL</span><span id="biome-pill" class="badge-muted">GOLDEN VALLEY</span></div>
     <div id="mission-goals" class="goals-row"></div>
-    <div id="chain-banner" class="chain-strip">
-      <span class="chain-step step-flare">FLARE</span>
-      <span class="chain-arrow">&rarr;</span>
-      <span class="chain-step step-rain">RAIN WALL</span>
-      <span class="chain-arrow">&rarr;</span>
-      <span class="chain-step step-payoff" id="chain-payoff">FIRES OUT 0 &middot; DAM +0%</span>
-    </div>
+    <div id="chain-banner" class="chain-strip"><span class="step-flare">FLARE</span><span class="chain-arrow">&rarr;</span><span class="step-rain">RAIN WALL</span><span class="chain-arrow">&rarr;</span><span class="step-payoff" id="chain-payoff">FIRES OUT 0 &middot; DAM +0%</span></div>
   </div>
-
   <div id="controls-dock">
     <div class="nav-strip glass-plate">
-      <div class="nav-line"><span class="nav-k">CLOUD</span><span id="nav-cloud" class="nav-v cyan">CUMULUS-A1 &middot; 210m</span></div>
-      <div class="nav-line"><span class="nav-k">RWY 09</span><span id="nav-rwy" class="nav-v green">280m &middot; HDG 090&deg;</span></div>
+      <div class="nav-line"><span class="nav-k">CLOUD</span><span id="nav-cloud" class="cyan">CUMULUS-B2 &middot; 210m</span></div>
+      <div class="nav-line"><span class="nav-k">RWY 09</span><span id="nav-rwy" class="green">280m &middot; BRG 090&deg;</span></div>
     </div>
+    <div id="divert-pill" class="divert-pill ok">&#10003; RWY 09 IN REACH (0.28 km) &middot; FUEL RNG 6.5 km</div>
     <div class="btn-row">
       <button id="btn-cam" class="hud-btn" type="button">COCKPIT [C]</button>
       <button id="btn-atlas" class="hud-btn accent" type="button">ATLAS [M]</button>
@@ -44,91 +28,60 @@
       <button id="btn-mute" class="hud-btn" type="button">SFX ON</button>
     </div>
   </div>
-
   <div id="event-banner" hidden>
-    <div id="event-title"></div>
-    <div id="event-metrics"></div>
-    <div id="event-fix"></div>
-    <div id="event-actions" hidden>
-      <button id="btn-crash-refly" class="primary-btn" type="button">REFLY SORTIE [R]</button>
-      <button id="btn-crash-atlas" class="secondary-btn" type="button">CAMPAIGN ATLAS [M]</button>
-    </div>
+    <div id="event-title"></div><div id="event-metrics"></div><div id="event-fix"></div>
+    <div id="event-actions" hidden><button id="btn-crash-refly" class="primary-btn" type="button">REFLY SORTIE [R]</button><button id="btn-crash-atlas" class="secondary-btn" type="button">CAMPAIGN ATLAS [M]</button></div>
   </div>
-
   <div id="cockpit-envelope" class="glass-plate" hidden>
-    <span class="env-item">VIEW <strong class="cyan">COCKPIT</strong></span>
-    <span class="env-item">AoA <strong id="env-aoa">2.4&deg;</strong></span>
-    <span class="env-item">G <strong id="env-g">1.0</strong></span>
-    <span class="env-item">STALL <strong id="env-stall">50 KTS</strong></span>
-    <span class="env-item">GLIDE <strong id="env-papi" class="green">ON GLIDE (2W/2R)</strong></span>
+    <span class="env-item"><strong class="cyan">COCKPIT</strong></span>
+    <span class="env-item">AoA<strong id="env-aoa">2.4&deg;</strong></span><span class="env-item"><strong id="env-g">1.0G</strong></span>
+    <span class="env-item">STL<strong id="env-stall">50</strong></span><span class="env-item"><strong id="env-papi" class="green">GLIDE 2W/2R</strong></span>
   </div>
-
-  <div id="avionics-wrap">
-    <canvas id="avionics-canvas" width="660" height="114"></canvas>
-  </div>
-
+  <div id="avionics-wrap"><canvas id="avionics-canvas" width="660" height="114"></canvas></div>
   <div id="footer-bar">
-    <span><strong>RAINMAKER</strong> &middot; 15 SORTIES &middot; 3 BIOMES &middot; 6 UPGRADES &middot; CHASE &amp; COCKPIT</span>
-    <span class="keys-hint">WASD/ARROWS Fly &middot; SHIFT/CTRL Thr &middot; SPACE Flare &middot; C View &middot; F Flaps &middot; G Gear &middot; M Atlas</span>
+    <span><strong>RAINMAKER</strong> &middot; 24 SORTIES &middot; 4 BIOMES &middot; 12 UPGRADES &middot; CHASE &amp; LIVE 3D COCKPIT</span>
+    <span class="keys-hint">WASD Fly &middot; SHIFT/CTRL Thr &middot; SPACE Flare &middot; C View &middot; F Flaps &middot; G Gear &middot; M Atlas</span>
   </div>
 </div>
-
 <div id="atlas-modal" class="modal-backdrop" hidden>
   <div class="atlas-shell">
     <div class="atlas-header">
-      <div class="atlas-brand">
-        <span class="brand-tag">RM-4 SUNBURST</span>
-        <h1>CAMPAIGN ATLAS &amp; HANGAR UPGRADES</h1>
-      </div>
+      <div class="atlas-brand"><span class="brand-tag">RM-4 SUNBURST</span><h1>CAMPAIGN ATLAS &amp; HANGAR UPGRADES</h1></div>
       <div class="atlas-stats">
         <span class="stat-chip">CREDITS <strong id="atlas-credits">420 CR</strong></span>
-        <span class="stat-chip">STARS <strong id="atlas-stars">0 / 45 ★</strong></span>
-        <span class="stat-chip">SORTIES <strong id="atlas-cleared">0 / 15</strong></span>
+        <span class="stat-chip">STARS <strong id="atlas-stars">0 / 72 ★</strong></span>
+        <span class="stat-chip">SORTIES <strong id="atlas-cleared">0 / 24</strong></span>
         <button id="btn-atlas-close" class="primary-btn" type="button">LAUNCH SORTIE</button>
       </div>
     </div>
     <div class="atlas-body">
-      <div class="atlas-left">
-        <div id="biome-columns" class="biome-grid"></div>
-        <div id="selected-brief" class="brief-bar"></div>
-      </div>
-      <div class="atlas-right">
-        <div class="panel-heading">AIRCRAFT LOADOUT &amp; UPGRADES</div>
-        <div id="upgrade-list" class="upgrade-grid"></div>
-      </div>
+      <div class="atlas-left"><div id="biome-columns" class="biome-grid"></div><div id="selected-brief" class="brief-bar"></div></div>
+      <div class="atlas-right"><div class="panel-heading">AIRCRAFT LOADOUT &amp; 12 UPGRADES</div><div id="upgrade-list" class="upgrade-grid"></div></div>
     </div>
   </div>
 </div>
-
 <div id="debrief-modal" class="modal-backdrop" hidden>
   <div class="debrief-shell">
     <div class="debrief-top">
-      <div>
-        <div id="debrief-code" class="badge-gold">GV-01 &middot; GOLDEN DROUGHT VALLEY</div>
-        <h2 id="debrief-title">SORTIE COMPLETE</h2>
-        <div id="debrief-stars" class="star-row">★★★</div>
-      </div>
-      <div class="grade-stamp">
-        <div class="grade-label">LANDING</div>
-        <div id="debrief-grade" class="grade-letter">S</div>
-      </div>
+      <div><div id="debrief-code" class="badge-gold">GV-01 &middot; GOLDEN DROUGHT VALLEY</div><h2 id="debrief-title">SORTIE COMPLETE</h2><div id="debrief-stars" class="star-row">★★★</div></div>
+      <div class="grade-stamp"><div class="grade-label">LANDING</div><div id="debrief-grade" class="grade-letter">A</div></div>
     </div>
     <div id="debrief-honors" class="honors-row"></div>
     <div id="debrief-bars" class="telemetry-bars"></div>
     <div id="debrief-audit" class="audit-receipt"></div>
+    <div id="debrief-scope" class="scope-box"></div>
     <div class="debrief-actions">
       <button id="btn-debrief-next" class="primary-btn" type="button">NEXT SORTIE &rarr;</button>
-      <button id="btn-debrief-hangar" class="secondary-btn" type="button">HANGAR UPGRADES</button>
+      <button id="btn-debrief-hangar" class="secondary-btn" type="button">24-SORTIE ATLAS &amp; HANGAR</button>
       <button id="btn-debrief-refly" class="secondary-btn" type="button">REFLY SORTIE</button>
     </div>
   </div>
 </div>
-
 <div id="pause-modal" class="modal-backdrop" hidden>
   <div class="pause-card">
     <h2>SORTIE PAUSED</h2>
     <p>WASD / Arrows: Pitch &amp; Roll &middot; Q / E: Rudder &middot; Shift / Ctrl (or Wheel): Throttle</p>
-    <p>Space / Left Click: Fire Silver-Iodide Flare &middot; C: Chase / Cockpit &middot; F: Flaps &middot; G: Gear &middot; B: Brakes</p>
+    <p>Space / Click: Fire Silver-Iodide Flare &middot; C: Chase / Live 3D Cockpit &middot; F: Flaps &middot; G: Gear &middot; B: Brakes</p>
     <div class="debrief-actions">
       <button id="btn-resume" class="primary-btn" type="button">RESUME FLIGHT [P]</button>
       <button id="btn-pause-atlas" class="secondary-btn" type="button">CAMPAIGN ATLAS [M]</button>
@@ -136,7 +89,6 @@
     </div>
   </div>
 </div>
-
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

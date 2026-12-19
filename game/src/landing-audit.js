@@ -1,118 +1,56 @@
-// landing-audit.js — Explicit Touchdown & Crash Telemetry Audit.
-// Evaluates sink rate (fpm), bank angle, airspeed, gear, centerline offset, and stall AoA
-// to report exactly what happened and the actionable piloting fix.
+// landing-audit.js — Explicit Touchdown & Crash Telemetry Audit with exact thresholds missed & piloting fixes.
 
-export function evaluateTouchdown(snapshot, upgrades = {}) {
-  const sinkFpm = Math.round(snapshot.vsiFpm);
-  const absSink = Math.abs(sinkFpm);
-  const bankDeg = Math.round(snapshot.bankDeg);
-  const kts = Math.round(snapshot.airspeedKts);
-  const pitchDeg = Math.round(snapshot.pitchDeg);
-  const offsetM = Number(snapshot.centerlineOffsetM.toFixed(1));
-  const hdgErr = Math.round(snapshot.headingErrorDeg);
-  const hullBonusFpm = (upgrades.hullLevel ?? 0) * 95;
+const res = (outcome, grade, hullDamage, rearmGranted, sinkFpm, bankDeg, kts, offsetM, headline, metricsLine, fixLine) => ({
+  outcome, grade, hullDamage, rearmGranted, sinkFpm, bankDeg, kts, offsetM, headline, metricsLine, fixLine,
+});
 
-  if (snapshot.inWater) {
-    return {
-      outcome: 'crash', grade: 'F', hullDamage: 100, rearmGranted: false, sinkFpm, bankDeg, kts, offsetM,
-      headline: `CRASH AUDIT: Reservoir Impact (${kts} kts · ${sinkFpm} fpm)`,
-      metricsLine: `WATER DITCHING · ${bankDeg}° bank · ${pitchDeg}° pitch`,
-      fixLine: 'Fix: Maintain >= 180 ft AGL over reservoir; land on RWY 09 (HDG 090°).',
-    };
+export function evaluateTouchdown(s, upg = {}) {
+  const sink = Math.round(s.vsiFpm), absS = Math.abs(sink), bank = Math.round(s.bankDeg), kts = Math.round(s.airspeedKts);
+  const pitch = Math.round(s.pitchDeg), aoa = Math.round(s.aoaDeg), off = Number(s.centerlineOffsetM.toFixed(1)), hErr = Math.round(s.headingErrorDeg);
+  const hBonus = (upg.hullLevel ?? 0) * 95 + (upg.kevlarFlapsLevel ?? 0) * 45, minKts = Math.max(48, 58 - (upg.stolSlatsLevel ?? 0) * 4);
+
+  if (s.inWater) return res('crash', 'F', 100, false, sink, bank, kts, off,
+    `CRASH AUDIT: Reservoir Impact @ ${kts} kts (${sink} fpm)`, `WATER DITCHING · ${bank}° bank · ${pitch}° pitch · AoA ${aoa}°`,
+    'Fix: Hold >= 180 ft AGL over Suncrest Reservoir; align RWY 09 (HDG 090°).');
+
+  if (s.stallFactor > 0.45 || (kts < minKts - 8 && absS > 340)) {
+    const miss = Math.max(4, minKts - kts);
+    const pTxt = pitch >= 0 ? `+${pitch}° nose-up` : `${Math.abs(pitch)}° nose-down`;
+    return res('crash', 'F', 100, false, sink, bank, kts, off,
+      `CRASH AUDIT: Stall ${kts} kts @ ${pTxt} — Needed > ${minKts} kts (Missed by ${miss} kts)`,
+      `STALL IMPACT · ${sink} fpm · ${bank}° bank · AoA ${aoa}° · ${s.onRunway ? 'RWY 09' : 'APPROACH ZONE'}`,
+      pitch >= 0 ? `Fix: Lower nose below +8°, drop Flaps [F], hold Throttle > 70% above ${minKts} kts.` : `Fix: Recover stall early above 250 ft — level wings, push throttle > 75% above ${minKts} kts.`);
   }
 
-  if (snapshot.stallFactor > 0.55 || (kts < 46 && absSink > 420)) {
-    return {
-      outcome: 'crash', grade: 'F', hullDamage: 100, rearmGranted: false, sinkFpm, bankDeg, kts, offsetM,
-      headline: `CRASH AUDIT: Stall ${kts} kts @ ${pitchDeg}° nose-up (${sinkFpm} fpm)`,
-      metricsLine: `STALL IMPACT · ${bankDeg}° bank · AoA ${Math.round(snapshot.aoaDeg)}°`,
-      fixLine: 'Fix: Lower nose below +8°, drop Flaps [F], and hold throttle > 65% above 58 kts.',
-    };
+  const fatal = 760 + hBonus;
+  if (absS > fatal || bank > 28 || (!s.gearDown && absS > 360)) {
+    const cause = !s.gearDown ? `Gear-Up Belly Impact @ ${kts} kts` : bank > 28 ? `Wing-Strike Roll (${bank}° bank — Max 28°, Missed by ${bank - 28}°)` : `Hard Vertical Impact (${sink} fpm — Max -${fatal} fpm, Missed by ${absS - fatal} fpm)`;
+    return res('crash', 'F', 100, false, sink, bank, kts, off, `CRASH AUDIT: ${cause}`, `${sink} fpm · ${kts} kts · ${bank}° bank · ${s.onRunway ? 'RWY 09' : 'OFF-STRIP'}`,
+      !s.gearDown ? 'Fix: Press [G] to lower bush gear before descending past 250 ft AGL.' : 'Fix: Flare nose +5° above 60 kts, level wings < 6° bank, keep sink gentler than -420 fpm.');
   }
 
-  const fatalSink = 760 + hullBonusFpm;
-  if (absSink > fatalSink || bankDeg > 28 || (!snapshot.gearDown && absSink > 360)) {
-    const cause = !snapshot.gearDown ? 'Gear Retracted Belly Impact'
-      : bankDeg > 28 ? `Wing-Strike Roll (${bankDeg}° bank)`
-      : `Hard Vertical Impact (${sinkFpm} fpm)`;
-    return {
-      outcome: 'crash', grade: 'F', hullDamage: 100, rearmGranted: false, sinkFpm, bankDeg, kts, offsetM,
-      headline: `CRASH AUDIT: ${cause} @ ${kts} kts`,
-      metricsLine: `${sinkFpm} fpm · ${bankDeg}° bank · ${snapshot.onRunway ? 'RWY 09' : 'OFF-STRIP'}`,
-      fixLine: !snapshot.gearDown
-        ? 'Fix: Press G to lower landing gear before descending past 250 ft.'
-        : 'Fix: Flare nose +5° above 60 kts, level wings < 6° bank, keep sink < -450 fpm.',
-    };
+  if (!s.onRunway) {
+    if (absS > 460 + hBonus || kts > 92) return res('crash', 'F', 100, false, sink, bank, kts, off,
+      `CRASH AUDIT: Rough Off-Strip Impact (${kts} kts · ${sink} fpm)`, `OFF-RUNWAY · ${bank}° bank · Centerline ${off}m off · Needed paved RWY 09`,
+      'Fix: Align with RWY 09 (HDG 090°) and track PAPI 2-white / 2-red glideslope.');
+    return res('bush_landing', 'C', 12, false, sink, bank, kts, off,
+      `TOUCHDOWN: BUSH STRIP · ${sink} fpm · ${bank}° bank · ${kts} kts`, 'OFF-RUNWAY FIELD LANDING · Hull -12% · Taxi to RWY 09 to Rearm',
+      'Tip: Touch down on paved RWY 09 for instant +100% Flares, Fuel & Hull Repair.');
   }
-
-  if (!snapshot.onRunway) {
-    if (absSink > 460 + hullBonusFpm || kts > 92) {
-      return {
-        outcome: 'crash', grade: 'F', hullDamage: 100, rearmGranted: false, sinkFpm, bankDeg, kts, offsetM,
-        headline: `CRASH AUDIT: Rough Terrain Impact (${kts} kts · ${sinkFpm} fpm)`,
-        metricsLine: `OFF-RUNWAY · ${bankDeg}° bank · Centerline ${offsetM}m off`,
-        fixLine: 'Fix: Align with RWY 09 (HDG 090°) and track PAPI 2-white / 2-red glideslope.',
-      };
-    }
-    return {
-      outcome: 'bush_landing', grade: 'C', hullDamage: 12, rearmGranted: false, sinkFpm, bankDeg, kts, offsetM,
-      headline: `TOUCHDOWN: BUSH STRIP · ${sinkFpm} fpm · ${bankDeg}° bank · ${kts} kts`,
-      metricsLine: 'OFF-RUNWAY FIELD LANDING · Hull -12% · Taxi to RWY 09 to Rearm',
-      fixLine: 'Tip: Touch down on paved RWY 09 for instant +100% Flares, Fuel & Hull Repair.',
-    };
-  }
-
-  if (!snapshot.gearDown) {
-    return {
-      outcome: 'rough', grade: 'C', hullDamage: 24, rearmGranted: true, sinkFpm, bankDeg, kts, offsetM,
-      headline: `TOUCHDOWN: BELLY SCRAPE · ${sinkFpm} fpm · GEAR UP · Hull -24%`,
-      metricsLine: `RWY 09 · ${kts} kts · ${bankDeg}° bank · Emergency Rearm +100%`,
-      fixLine: 'Fix: Press G to lower bush gear on final approach.',
-    };
-  }
-
-  if (absSink <= 220 && bankDeg <= 6 && Math.abs(offsetM) <= 6.0 && hdgErr <= 14) {
-    return {
-      outcome: 'perfect', grade: 'S', hullDamage: 0, rearmGranted: true, sinkFpm, bankDeg, kts, offsetM,
-      headline: `TOUCHDOWN: SMOOTH · ${sinkFpm} fpm · ${bankDeg}° bank · +100% REARM`,
-      metricsLine: `GRADE S · ${kts} kts · Centerline ${offsetM}m · Flares, Fuel & Hull Restored`,
-      fixLine: 'Textbook flare on PAPI 2W/2R glideslope — cleared for takeoff.',
-    };
-  }
-
-  if (absSink <= 420 && bankDeg <= 12) {
-    return {
-      outcome: 'firm', grade: 'A', hullDamage: 0, rearmGranted: true, sinkFpm, bankDeg, kts, offsetM,
-      headline: `TOUCHDOWN: FIRM · ${sinkFpm} fpm · ${bankDeg}° bank · +100% REARM`,
-      metricsLine: `GRADE A · ${kts} kts · Centerline ${offsetM}m · Flares & Fuel Restored`,
-      fixLine: 'Solid runway touchdown — flare slightly earlier at 30 ft AGL for Grade S.',
-    };
-  }
-
-  return {
-    outcome: 'hard', grade: 'B', hullDamage: 14, rearmGranted: true, sinkFpm, bankDeg, kts, offsetM,
-    headline: `TOUCHDOWN: HARD · ${sinkFpm} fpm · ${bankDeg}° bank · Hull -14% · +100% REARM`,
-    metricsLine: `GRADE B · ${kts} kts · Centerline ${offsetM}m · Rearm Complete`,
-    fixLine: 'Fix: Keep sink rate gentler than -350 fpm with Flaps [F] and smooth nose flare.',
-  };
+  if (!s.gearDown) return res('rough', 'C', 24, true, sink, bank, kts, off,
+    `TOUCHDOWN: BELLY SCRAPE · ${sink} fpm · GEAR UP · Hull -24%`, `RWY 09 · ${kts} kts · ${bank}° bank · Emergency Rearm +100%`, 'Fix: Press [G] to lower bush gear on final approach.');
+  if (absS <= 220 && bank <= 6 && Math.abs(off) <= 6 && hErr <= 14) return res('perfect', 'S', 0, true, sink, bank, kts, off,
+    `TOUCHDOWN: GRADE S · ${sink} fpm · ${bank}° bank · +100% REARM`, `SMOOTH FLARE · ${kts} kts · Centerline ${off}m · Flares, Fuel & Hull Restored`, 'Textbook touchdown on PAPI 2W/2R glideslope — cleared for takeoff.');
+  if (absS <= 420 && bank <= 12) return res('firm', 'A', 0, true, sink, bank, kts, off,
+    `TOUCHDOWN: GRADE A · ${sink} fpm · ${bank}° bank · +100% REARM`, `SOLID RUNWAY LANDING · ${kts} kts · Centerline ${off}m · Flares & Fuel Restored`, 'Clean RWY 09 touchdown — flare slightly earlier at 30 ft AGL for Grade S.');
+  return res('hard', 'B', 14, true, sink, bank, kts, off,
+    `TOUCHDOWN: GRADE B · ${sink} fpm · ${bank}° bank · Hull -14% · +100% REARM`, `HARD TOUCHDOWN · ${kts} kts · Centerline ${off}m · Rearm Complete`, 'Fix: Keep sink rate gentler than -350 fpm with Flaps [F] and smooth nose flare.');
 }
 
 export function evaluateMidairFailure(reason, flight) {
-  const kts = Math.round(flight.airspeedKts);
-  const altFt = Math.round(flight.altFt);
-  const bankDeg = Math.round(Math.abs((flight.roll * 180) / Math.PI));
-  if (reason === 'hail') {
-    return {
-      outcome: 'crash', grade: 'F', hullDamage: 100, rearmGranted: false, sinkFpm: Math.round(flight.vsiFpm), bankDeg, kts, offsetM: 0,
-      headline: `CRASH AUDIT: Hail Core Airframe Failure (${kts} kts @ ${altFt} ft)`,
-      metricsLine: 'HULL 0% · Sustained ice impact inside active storm rainhead core',
-      fixLine: 'Fix: Fire flares from cloud perimeter (120–260m) and bank clear of dark hail core.',
-    };
-  }
-  return {
-    outcome: 'crash', grade: 'F', hullDamage: 0, rearmGranted: false, sinkFpm: Math.round(flight.vsiFpm), bankDeg, kts, offsetM: 0,
-    headline: 'CRASH AUDIT: Valley Burn Threshold Exceeded',
-    metricsLine: 'WILDFIRE UNCONTAINED · Seed upwind clouds faster to build a Rain Wall',
-    fixLine: 'Fix: Douse burning ridge clouds first, then rearm flares early on RWY 09.',
-  };
+  const kts = Math.round(flight.airspeedKts), agl = Math.round(flight.aglM * 3.28084), bank = Math.round(Math.abs((flight.roll * 180) / Math.PI));
+  if (reason === 'hail') return res('crash', 'F', 100, false, Math.round(flight.vsiFpm), bank, kts, 0,
+    `CRASH AUDIT: Hail Anvil Airframe Failure (${kts} kts @ ${agl} ft AGL)`, 'HULL 0% · Sustained storm ice impact inside dark rainhead anvil core', 'Fix: Fire flares from cloud edge (120–260m) and bank clear of dark hail core.');
+  return res('crash', 'F', 0, false, Math.round(flight.vsiFpm), bank, kts, 0,
+    'CRASH AUDIT: Valley Burn Threshold Exceeded', 'WILDFIRE UNCONTAINED · Seed upwind clouds faster to build overlapping Rain Walls', 'Fix: Douse active ridge fronts first, then rearm flares early on RWY 09.');
 }
